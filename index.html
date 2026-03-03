@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comrade Dash | Chuka's Elite Runner Fleet</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #ff6600; --dark: #050505; --card: #111111;
+            --text: #ffffff; --muted: #888888; --accent: #22c55e;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--dark); color: var(--text); line-height: 1.6; }
+
+        /* Navigation */
+        nav {
+            background: rgba(5, 5, 5, 0.9); backdrop-filter: blur(20px);
+            padding: 20px 0; position: fixed; top: 0; width: 100%; z-index: 1000;
+            border-bottom: 1px solid var(--border);
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 25px; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.6rem; font-weight: 800; color: var(--primary); text-decoration: none; display: flex; align-items: center; gap: 10px; }
+        
+        .nav-tabs button {
+            background: none; border: none; color: var(--muted);
+            margin-left: 20px; font-weight: 700; cursor: pointer; transition: 0.3s;
+        }
+        .nav-tabs button.active { color: var(--primary); }
+
+        section { padding: 120px 0 60px; display: none; min-height: 100vh; }
+        section.active { display: block; animation: slideUp 0.6s cubic-bezier(0.23, 1, 0.32, 1); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Layout */
+        .glass-card { background: var(--card); border: 1px solid var(--border); border-radius: 30px; padding: 35px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        .main-grid { display: grid; grid-template-columns: 440px 1fr; gap: 30px; }
+        @media (max-width: 1000px) { .main-grid { grid-template-columns: 1fr; } }
+
+        /* Inputs */
+        .input-box { width: 100%; background: #000; border: 1px solid #222; padding: 16px; border-radius: 14px; color: #fff; margin-bottom: 15px; font-family: inherit; }
+        .price-badge { background: #1a1a1a; padding: 25px; border-radius: 20px; text-align: center; border: 1px solid var(--border); position: relative; margin: 20px 0; }
+        .btn-glow { background: var(--primary); color: #fff; padding: 18px; border-radius: 15px; border: none; font-weight: 800; width: 100%; cursor: pointer; transition: 0.3s; display: flex; justify-content: center; gap: 10px; align-items: center; }
+        .btn-glow:hover { box-shadow: 0 0 20px rgba(255,102,0,0.4); transform: translateY(-2px); }
+
+        /* Map */
+        #map-wrap { height: 600px; border-radius: 30px; overflow: hidden; border: 1px solid var(--border); }
+        #map { height: 100%; width: 100%; }
+
+        /* Referral System */
+        .referral-box { background: linear-gradient(135deg, #111 0%, #1a1a1a 100%); border: 1px dashed var(--primary); padding: 25px; border-radius: 24px; margin-top: 30px; text-align: center; }
+        .qr-placeholder { background: #fff; width: 140px; height: 140px; margin: 15px auto; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 10px; }
+        #referral-url { background: #000; border: 1px solid #333; color: var(--primary); padding: 10px; border-radius: 8px; font-size: 0.75rem; width: 100%; margin-top: 10px; cursor: pointer; text-align: center; }
+
+        /* Reviews */
+        .review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-top: 30px; }
+        .rev-card { background: #161616; padding: 20px; border-radius: 20px; border: 1px solid var(--border); }
+        .stars { color: #ffcc00; display: flex; gap: 5px; margin-bottom: 10px; }
+
+        /* Admin */
+        .dash-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .dash-table th { text-align: left; color: var(--muted); font-size: 0.7rem; padding: 15px; border-bottom: 1px solid #333; text-transform: uppercase; }
+        .dash-table td { padding: 15px; border-bottom: 1px solid #1a1a1a; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="container flex-between">
+            <a href="#" class="logo"><i class="fas fa-person-bicycle"></i> COMRADE DASH</a>
+            <div class="nav-tabs">
+                <button onclick="switchTab('order')" id="tab-order" class="active">Dispatch</button>
+                <button onclick="switchTab('about')" id="tab-about">Community</button>
+                <button onclick="switchTab('admin')" id="tab-admin">Admin</button>
+            </div>
+        </div>
+    </nav>
+
+    <section id="order-section" class="active">
+        <div class="container main-grid">
+            <div class="glass-card">
+                <h2 style="margin-bottom:10px;">New <span style="color:var(--primary)">Dash</span></h2>
+                <p style="color:var(--muted); font-size:0.85rem; margin-bottom:25px;">Fastest eco-delivery for Chuka Comrades.</p>
+                
+                <input type="text" id="c-name" class="input-box" placeholder="Your Name">
+                <input type="text" id="c-items" class="input-box" placeholder="Items (e.g. Fries, Juice, Soda)" oninput="calcFare()">
+                <select id="c-route" class="input-box" onchange="calcFare()">
+                    <option value="70">Hostel to Hostel (KSh 70)</option>
+                    <option value="150">Campus to Town (KSh 150)</option>
+                </select>
+                <input type="text" id="c-drop" class="input-box" placeholder="Drop-off (Hostel & Room)">
+                <input type="text" id="c-promo" class="input-box" placeholder="Promo / Referral Code" oninput="calcFare()">
+                
+                <div style="display:flex; align-items:center; gap:10px; margin: 10px 0 20px;">
+                    <input type="checkbox" id="c-rush" onchange="calcFare()" style="width:18px; height:18px; accent-color:var(--primary);">
+                    <label style="font-size:0.85rem; font-weight:700;">⚡ RUSH ORDER (+KSh 50)</label>
+                </div>
+
+                <div class="price-badge">
+                    <div id="bulk-info" style="color:var(--accent); font-size:0.7rem; font-weight:800; display:none;">DISCOUNT APPLIED</div>
+                    <p style="font-size:0.7rem; color:var(--muted); font-weight:800;">FINAL FARE</p>
+                    <h1 id="fare-display" style="color:var(--primary); font-size:2.8rem;">KSh 70</h1>
+                    <div style="font-size:0.8rem; color:var(--accent); margin-top:5px;">
+                        <i class="fas fa-person-walking"></i> ETA: <span id="live-eta">Calculating...</span>
+                    </div>
+                </div>
+
+                <button class="btn-glow" onclick="submitOrder()">
+                    <i class="fab fa-whatsapp"></i> DISPATCH VIA WHATSAPP
+                </button>
+            </div>
+
+            <div id="map-wrap">
+                <div id="map"></div>
+            </div>
+        </div>
+
+        <div class="container" style="margin-top:40px;">
+            <div class="referral-box">
+                <span style="color:var(--primary); font-size:0.7rem; font-weight:800; text-transform:uppercase;">Viral Referral Loop</span>
+                <h3 style="margin:10px 0;">Refer a Comrade, Get <span style="color:var(--accent)">20% OFF</span></h3>
+                <p style="font-size: 0.8rem; color: var(--muted);">Enter your phone to generate your unique viral link.</p>
+                <input type="text" id="ref-phone" class="input-box" style="max-width:300px; text-align:center; margin-top:15px;" placeholder="07XXXXXXXX" oninput="genLink()">
+                <div id="qr-code" class="qr-placeholder"></div>
+                <input type="text" id="referral-url" readonly onclick="copyLink()" placeholder="Your link will appear here">
+            </div>
+        </div>
+    </section>
+
+    <section id="about-section">
+        <div class="container">
+            <div class="main-grid">
+                <div class="glass-card">
+                    <h3>Leave <span style="color:var(--primary)">Feedback</span></h3>
+                    <div class="stars" id="star-input" style="margin: 15px 0; cursor:pointer; font-size: 1.2rem;">
+                        <i class="fas fa-star" data-val="1"></i>
+                        <i class="fas fa-star" data-val="2"></i>
+                        <i class="fas fa-star" data-val="3"></i>
+                        <i class="fas fa-star" data-val="4"></i>
+                        <i class="fas fa-star" data-val="5"></i>
+                    </div>
+                    <input type="text" id="rev-name" class="input-box" placeholder="Your Name">
+                    <textarea id="rev-text" class="input-box" placeholder="Tell us how the Dash was..." style="height:100px; resize:none;"></textarea>
+                    <button class="btn-glow" onclick="submitReview()" style="background:#222;">POST REVIEW</button>
+                </div>
+                <div>
+                    <h2>Real-Time <span style="color:var(--primary)">Reviews</span></h2>
+                    <div class="review-grid" id="reviews-feed"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="admin-section">
+        <div class="container">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:20px; margin-bottom:30px;">
+                <div class="glass-card" style="text-align:center; padding:20px;">
+                    <p style="font-size:0.7rem; color:var(--muted);">TOTAL EARNINGS</p>
+                    <h2 id="adm-rev" style="color:var(--primary);">KSh 0</h2>
+                </div>
+                <div class="glass-card" style="text-align:center; padding:20px;">
+                    <p style="font-size:0.7rem; color:var(--muted);">ACTIVE RUNS</p>
+                    <h2 id="adm-active">0</h2>
+                </div>
+            </div>
+            <div class="glass-card">
+                <h3>Current <span style="color:var(--primary)">Operations</span></h3>
+                <table class="dash-table">
+                    <thead><tr><th>ID</th><th>Customer</th><th>Items</th><th>Location</th><th>Manage</th></tr></thead>
+                    <tbody id="adm-table"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // --- FIREBASE CONFIG (REPLACE WITH YOUR KEYS) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyASjCQMwhr-qbd60I-Kdl2iIYHLdfBP4EU",
+    authDomain: "comrade-dash.firebaseapp.com",
+    projectId: "comrade-dash",
+    storageBucket: "comrade-dash.firebasestorage.app",
+    messagingSenderId: "254115620428",
+    appId: "1:254115620428:web:ed871cf92c9a134cf3eabb",
+    measurementId: "G-MH97WLXN1E"};
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- MAP ENGINE ---
+        let map, runnerMarker, pathLine;
+        const hqCoord = [-0.332, 37.648];
+
+        window.initMap = () => {
+            map = L.map('map', { zoomControl: false }).setView(hqCoord, 16);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png').addTo(map);
+            
+            const rIcon = L.divIcon({ className: 'r', html: `<div style="font-size:24px; color:var(--primary);"><i class="fas fa-bicycle"></i></div>` });
+            runnerMarker = L.marker([-0.334, 37.645], {icon: rIcon}).addTo(map);
+            pathLine = L.polyline([hqCoord, [-0.334, 37.645]], {color: 'var(--primary)', dashArray: '5, 10', weight: 2}).addTo(map);
+
+            setInterval(() => {
+                const lat = hqCoord[0] + (Math.random() - 0.5) * 0.008;
+                const lng = hqCoord[1] + (Math.random() - 0.5) * 0.008;
+                gsap.to(runnerMarker._latlng, {
+                    lat, lng, duration: 15,
+                    onUpdate: () => {
+                        runnerMarker.setLatLng(runnerMarker._latlng);
+                        pathLine.setLatLngs([hqCoord, runnerMarker.getLatLng()]);
+                        updateDistance();
+                    }
+                });
+            }, 18000);
+        };
+
+        function updateDistance() {
+            const d = (runnerMarker.getLatLng().distanceTo(L.latLng(hqCoord)) / 1000).toFixed(2);
+            const t = Math.ceil((d / 10) * 60) + 2;
+            document.getElementById('live-eta').innerText = `${t} min (${d} km)`;
+        }
+
+        // --- BUSINESS LOGIC ---
+        window.calcFare = () => {
+            let base = parseInt(document.getElementById('c-route').value);
+            const rush = document.getElementById('c-rush').checked ? 50 : 0;
+            const items = document.getElementById('c-items').value.split(',').filter(x => x.trim()).length;
+            const promo = document.getElementById('c-promo').value.trim();
+            
+            let total = base + rush;
+            const info = document.getElementById('bulk-info');
+            
+            if(promo.length > 3) {
+                total *= 0.8;
+                info.innerText = "20% REFERRAL DISCOUNT!";
+                info.style.display = 'block';
+            } else if (items >= 3) {
+                total *= 0.9;
+                info.innerText = "10% BULK DISCOUNT!";
+                info.style.display = 'block';
+            } else {
+                info.style.display = 'none';
+            }
+            
+            const final = Math.ceil(total);
+            document.getElementById('fare-display').innerText = `KSh ${final}`;
+            return final;
+        };
+
+        window.submitOrder = async () => {
+            const name = document.getElementById('c-name').value;
+            const items = document.getElementById('c-items').value;
+            const drop = document.getElementById('c-drop').value;
+            const promo = document.getElementById('c-promo').value;
+            if(!name || !items || !drop) return alert("Missing details!");
+
+            const total = calcFare();
+            const dRef = await addDoc(collection(db, "orders"), { name, items, drop, total, timestamp: serverTimestamp() });
+            
+            window.open(`https://wa.me/254115620428?text=${encodeURIComponent(`🚀 DASH ORDER\nID: ${dRef.id.slice(0,4)}\nUser: ${name}\nItems: ${items}\nDrop: ${drop}\nPromo: ${promo || 'None'}\nTotal: KSh ${total}`)}`);
+        };
+
+        // --- REFERRAL & REVIEWS ---
+        window.genLink = () => {
+            const phone = document.getElementById('ref-phone').value;
+            const urlField = document.getElementById('referral-url');
+            if(phone.length >= 10) {
+                const url = `${window.location.origin}${window.location.pathname}?ref=${phone}`;
+                urlField.value = url;
+                document.getElementById('qr-code').innerHTML = '';
+                new QRCode(document.getElementById('qr-code'), { text: url, width: 120, height: 120 });
+            }
+        };
+
+        window.copyLink = () => {
+            const field = document.getElementById('referral-url');
+            field.select(); document.execCommand("copy");
+            alert("Referral Link Copied!");
+        };
+
+        let rating = 5;
+        document.querySelectorAll('#star-input i').forEach(s => {
+            s.onclick = () => {
+                rating = s.dataset.val;
+                document.querySelectorAll('#star-input i').forEach(star => {
+                    star.style.color = star.dataset.val <= rating ? '#ffcc00' : '#444';
+                });
+            };
+        });
+
+        window.submitReview = async () => {
+            const name = document.getElementById('rev-name').value;
+            const text = document.getElementById('rev-text').value;
+            if(!name || !text) return alert("Details missing!");
+            await addDoc(collection(db, "reviews"), { name, text, stars: rating, timestamp: serverTimestamp() });
+            alert("Review Posted!");
+        };
+
+        // --- REAL-TIME LISTENERS ---
+        onSnapshot(query(collection(db, "reviews"), orderBy("timestamp", "desc")), snap => {
+            const feed = document.getElementById('reviews-feed'); feed.innerHTML = '';
+            snap.forEach(d => {
+                const r = d.data();
+                feed.innerHTML += `<div class="rev-card"><div class="stars">${'<i class="fas fa-star"></i>'.repeat(r.stars)}</div><p>"${r.text}"</p><p style="color:var(--primary); font-size:0.75rem; margin-top:10px;">— ${r.name}</p></div>`;
+            });
+        });
+
+        onSnapshot(query(collection(db, "orders"), orderBy("timestamp", "desc")), snap => {
+            const tb = document.getElementById('adm-table');
+            const revEl = document.getElementById('adm-rev');
+            let rev = 0; tb.innerHTML = '';
+            snap.forEach(d => {
+                const o = d.data(); rev += o.total;
+                tb.innerHTML += `<tr><td>#${d.id.slice(0,4)}</td><td>${o.name}</td><td>${o.items}</td><td>${o.drop}</td><td><button onclick="window.done('${d.id}')" style="background:#fff; border:none; padding:5px 12px; border-radius:8px; cursor:pointer; font-weight:800;">DONE</button></td></tr>`;
+            });
+            revEl.innerText = `KSh ${rev}`;
+            document.getElementById('adm-active').innerText = snap.size;
+        });
+
+        window.done = async id => { if(confirm("Complete?")) await deleteDoc(doc(db, "orders", id)); };
+
+        window.switchTab = t => {
+            document.querySelectorAll('section, .nav-tabs button').forEach(el => el.classList.remove('active'));
+            document.getElementById(`${t}-section`).classList.add('active');
+            document.getElementById(`tab-${t}`).classList.add('active');
+            if(t === 'order') setTimeout(() => map.invalidateSize(), 200);
+        };
+
+        window.onload = () => {
+            initMap();
+            const params = new URLSearchParams(window.location.search);
+            if(params.get('ref')) {
+                document.getElementById('c-promo').value = params.get('ref');
+                calcFare();
+                alert("Referral Applied! 20% Discount active.");
+            }
+        };
+    </script>
+</body>
+</html>
